@@ -183,17 +183,20 @@ app.post('/setup', wrap(async (req, res) => {
 // ---------- Who's learning ----------
 const labelOf = (t, x) => t.prefix + x.name;
 
-// Tehillim is said in rounds. The current round is the newest one, unless all 150 are taken in it.
-async function tehillimRound() {
-  const r = await db.one(`SELECT round, count(*)::int AS n FROM claims WHERE track = 't' GROUP BY round ORDER BY round DESC LIMIT 1`);
-  if (!r) return 1;
-  return r.n >= TRACKS.t.total ? r.round + 1 : r.round;
+// Every track works in rounds. The open round (where new picks go) is the lowest round that
+// isn't fully taken yet; a new round opens only once the one before it is completely taken.
+async function roundStats(t) {
+  return db.many(`SELECT round, count(*)::int AS taken, count(learned_at)::int AS learned
+    FROM claims WHERE track = $1 GROUP BY round ORDER BY round`, [t.key]);
 }
-const roundFor = async (t) => (t.rounds ? tehillimRound() : 1);
-async function tehillimFinished() {
-  const r = await db.one(`SELECT count(*)::int AS n FROM (SELECT round FROM claims WHERE track = 't' GROUP BY round
-    HAVING count(learned_at) >= $1) x`, [TRACKS.t.total]);
-  return r ? r.n : 0;
+function openRoundFrom(t, stats) {
+  let r = 1;
+  for (const s of stats) { if (s.round === r && s.taken >= t.total) r++; else if (s.round > r) break; }
+  return r;
+}
+const roundFor = async (t) => openRoundFrom(t, await roundStats(t));
+async function finishedRounds(t) {
+  return (await roundStats(t)).filter((s) => s.learned >= t.total).length;
 }
 
 async function summaries() {
@@ -202,9 +205,9 @@ async function summaries() {
   const by = {};
   for (const r of rows) {
     const t = TRACKS[r.track]; const x = t && t.byKey[r.masechta]; if (!x) continue;
-    const rnd = t.rounds && r.round > 1 ? ` · Round ${r.round}` : '';
+    const rnd = r.round > 1 ? ` · Round ${r.round}` : '';
     const what = r.units.length === x.count ? `${labelOf(t, x)} · whole${rnd}` : `${t.prefix}${t.rangePrefix}${ranges(r.units)}${rnd}`;
-    (by[r.person_id] = by[r.person_id] || []).push({ what, done: r.learned, of: r.units.length, unitsWord: t.many });
+    (by[r.person_id] = by[r.person_id] || []).push({ what, done: r.learned, of: r.units.length, unitsWord: t.many, track: t.key, trackName: t.name });
   }
   return by;
 }
@@ -311,7 +314,7 @@ app.get('/learn', requirePerson, wrap(async (req, res) => {
   const units = [];
   for (let u = x.first; u <= x.last; u++) units.push({ n: u, label: hebNum(u), owner: owner[u] || null });
   const free = units.filter((u) => !u.owner).length;
-  const finished = t.rounds ? await tehillimFinished() : 0;
+  const finished = await finishedRounds(t);
   res.render('learn', { t, tracks: TRACKS, s, seder, x, units, free, takenCount, round, finished, labelOf });
 }));
 
@@ -319,6 +322,11 @@ app.post('/claim', requirePerson, wrap(async (req, res) => {
   const t = TRACKS[req.body.track]; const x = t && t.byKey[req.body.masechta];
   if (!x) return res.redirect('/learn');
   const round = await roundFor(t);
+  const back = `/learn?track=${t.key}&s=${x.seder}&m=${x.key}`;
+  if (req.body.round && parseInt(req.body.round, 10) !== round) {
+    req.flash('err', `Round ${round} of ${t.name} just opened, so the page was updated. Pick again from here.`);
+    return res.redirect(back);
+  }
   let wanted = [];
   if (req.body.mode === 'whole') {
     const taken = new Set((await db.many('SELECT unit FROM claims WHERE track = $1 AND masechta = $2 AND round = $3',
@@ -328,7 +336,6 @@ app.post('/claim', requirePerson, wrap(async (req, res) => {
     const raw = [].concat(req.body.units || []);
     wanted = [...new Set(raw.map((v) => parseInt(v, 10)).filter((u) => u >= x.first && u <= x.last))];
   }
-  const back = `/learn?track=${t.key}&s=${x.seder}&m=${x.key}`;
   if (!wanted.length) {
     req.flash('err', req.body.mode === 'whole' ? 'Everything here is already taken.' : `Tap at least one ${t.one} first.`);
     return res.redirect(back);
@@ -341,7 +348,7 @@ app.post('/claim', requirePerson, wrap(async (req, res) => {
   else if (got < wanted.length) req.flash('ok', `Added ${got} ${got === 1 ? t.one : t.many} of ${label}. ${wanted.length - got} were just taken by someone else.`);
   else if (req.body.mode === 'whole') req.flash('ok', got === x.count ? `You took all of ${label}. Hatzlacha!` : `You took the remaining ${got} ${got === 1 ? t.one : t.many} of ${label}. Hatzlacha!`);
   else req.flash('ok', `Added ${got} ${got === 1 ? t.one : t.many} of ${label} to your plan.`);
-  if (t.rounds && (await roundFor(t)) > round) req.flash('ok', `That finished taking all of Tehillim! Round ${round + 1} is now open.`);
+  if ((await roundFor(t)) > round) req.flash('ok', `That finished taking all of ${t.name}! Round ${round + 1} is now open.`);
   res.redirect(back);
 }));
 
@@ -355,7 +362,7 @@ app.get('/plan', requirePerson, wrap(async (req, res) => {
     const t = TRACKS[r.track]; const x = t && t.byKey[r.masechta]; if (!x) continue;
     const k = r.track + ':' + r.masechta + ':' + r.round;
     if (!idx[k]) {
-      idx[k] = { t, x, round: r.round, label: labelOf(t, x) + (t.rounds && r.round > 1 ? ` · Round ${r.round}` : ''), units: [] };
+      idx[k] = { t, x, round: r.round, label: labelOf(t, x) + (r.round > 1 ? ` · Round ${r.round}` : ''), units: [] };
       groups.push(idx[k]);
     }
     idx[k].units.push({ n: r.unit, label: hebNum(r.unit), learned: !!r.learned_at, url: sefariaUrl(r.track, x, r.unit) });
@@ -396,46 +403,52 @@ app.post('/release', requirePerson, wrap(async (req, res) => {
 }));
 
 // ---------- Family siyum board ----------
-// Gemara and Mishnayos count everything; Tehillim counts the current round.
+// The countdown rings follow the oldest round that isn't fully learned yet (round 1 until it's done).
 async function trackTotals() {
-  const tr = await tehillimRound();
-  const rows = await db.many(`SELECT track, count(*)::int AS taken, count(learned_at)::int AS learned FROM claims
-    WHERE track <> 't' OR round = $1 GROUP BY track`, [tr]);
   const out = {};
   for (const t of Object.values(TRACKS)) {
-    const r = rows.find((v) => v.track === t.key) || { taken: 0, learned: 0 };
-    out[t.key] = { total: t.total, taken: r.taken, learned: r.learned };
+    const stats = await roundStats(t);
+    let r = 1;
+    for (const st of stats) { if (st.round === r && st.learned >= t.total) r++; else if (st.round > r) break; }
+    const cur = stats.find((v) => v.round === r) || { taken: 0, learned: 0 };
+    out[t.key] = { total: t.total, taken: cur.taken, learned: cur.learned, round: r };
   }
-  out.t.round = tr;
-  out.t.finished = await tehillimFinished();
   return out;
 }
 
 app.get('/board', wrap(async (req, res) => {
-  const tr = await tehillimRound();
-  const rows = await db.many(`SELECT track, masechta, count(*)::int AS taken, count(learned_at)::int AS learned FROM claims
-    WHERE track <> 't' OR round = $1 GROUP BY track, masechta`, [tr]);
-  const boards = Object.values(TRACKS).map((t) => {
+  const rows = await db.many(`SELECT track, masechta, round, count(*)::int AS taken, count(learned_at)::int AS learned
+    FROM claims GROUP BY track, masechta, round`);
+  const boards = [];
+  for (const t of Object.values(TRACKS)) {
+    const stats = await roundStats(t);
+    const open = openRoundFrom(t, stats);
+    const last = Math.max(open, ...stats.map((v) => v.round));
     // Tehillim shows one row per sefer; Shas and Mishnayos one row per seder.
     const groups = t.key === 't'
       ? t.sedarim[0].masechtos.map((x) => ({ name: x.name, heb: x.heb, total: x.count, list: [x], range: `${x.first}–${x.last}` }))
-      : t.sedarim.map((s) => ({ name: s.name, heb: s.heb, total: s.total, list: s.masechtos }));
-    const sedarim = groups.map((g) => {
-      let taken = 0, learned = 0;
-      for (const x of g.list) {
-        const r = rows.find((v) => v.track === t.key && v.masechta === x.key);
-        if (r) { taken += r.taken; learned += r.learned; }
-      }
-      return { name: g.name, heb: g.heb, total: g.total, range: g.range, taken, learned };
-    });
-    const taken = sedarim.reduce((a, s) => a + s.taken, 0);
-    const learned = sedarim.reduce((a, s) => a + s.learned, 0);
-    return { t, sedarim, total: t.total, taken, learned };
-  });
+      : t.sedarim.map((sd) => ({ name: sd.name, heb: sd.heb, total: sd.total, list: sd.masechtos }));
+    const rounds = [];
+    for (let r = 1; r <= last; r++) {
+      const sedarim = groups.map((g) => {
+        let taken = 0, learned = 0;
+        for (const x of g.list) {
+          const v = rows.find((q) => q.track === t.key && q.masechta === x.key && q.round === r);
+          if (v) { taken += v.taken; learned += v.learned; }
+        }
+        return { name: g.name, heb: g.heb, total: g.total, range: g.range, taken, learned };
+      });
+      const taken = sedarim.reduce((a2, x) => a2 + x.taken, 0);
+      const learned = sedarim.reduce((a2, x) => a2 + x.learned, 0);
+      const status = learned >= t.total ? 'finished' : taken >= t.total ? 'taken' : 'open';
+      rounds.push({ n: r, sedarim, taken, learned, status, isOpen: r === open });
+    }
+    boards.push({ t, rounds, total: t.total, open, finished: rounds.filter((x) => x.status === 'finished').length });
+  }
   const people = await db.many('SELECT id, name, generation FROM people ORDER BY created_at, id');
   const sums = await summaries();
   const totals = await trackTotals();
-  res.render('board', { boards, people, sums, tRound: tr, tFinished: totals.t.finished, countdown: { totals } });
+  res.render('board', { boards, people, sums, generations: GENERATIONS, countdown: { totals } });
 }));
 
 // ---------- Admin ----------

@@ -1,48 +1,115 @@
 <%- include('partials/head', { title: 'Siyum board' }) %>
 <h1 class="serif">Family siyum board</h1>
 <div class="boards">
-<% boards.forEach(b => { %>
-<section class="card">
-  <h2 class="serif title-sm"><%= b.t.key === 'g' ? 'Siyum HaShas · Gemara' : b.t.key === 'm' ? 'Siyum on Shisha Sidrei Mishnah' : 'Tehillim · Round ' + tRound %></h2>
-  <% if (b.t.rounds) { %><span class="muted small" style="margin-top: -8px">Finished <%= tFinished %> time<%= tFinished === 1 ? '' : 's' %> so far · Round <%= tRound + 1 %> opens when all 150 are taken</span><% } %>
-  <div class="stats">
-    <div><span class="muted small"><%= b.t.many[0].toUpperCase() + b.t.many.slice(1) %></span><span class="num"><%= b.total.toLocaleString() %></span></div>
-    <div><span class="muted small">Taken</span><span class="num"><%= b.taken.toLocaleString() %></span></div>
-    <div><span class="muted small"><%= b.t.doneWord[0].toUpperCase() + b.t.doneWord.slice(1) %></span><span class="num"><%= b.learned.toLocaleString() %></span></div>
+<% boards.forEach(b => { const T = b.t; %>
+<section class="card track-card">
+  <div class="track-head">
+    <h2 class="serif title-sm"><%= T.key === 'g' ? 'Siyum HaShas · Gemara' : T.key === 'm' ? 'Siyum on Shisha Sidrei Mishnah' : 'Tehillim' %></h2>
+    <span class="muted small"><%= T.total.toLocaleString() %> <%= T.many %> a round · finished <%= b.finished %> time<%= b.finished === 1 ? '' : 's' %> · picks go to Round <%= b.open %></span>
   </div>
-  <div class="seder-rows">
-    <% b.sedarim.forEach(sd => { %>
-      <div class="seder-row">
-        <span class="strong"><%= sd.name %> <span lang="he" class="serif muted"><%= sd.heb %></span></span>
-        <div class="bar stacked" role="img" aria-label="<%= sd.learned %> <%= b.t.doneWord %>, <%= sd.taken %> taken of <%= sd.total %>">
-          <div class="learned" style="width: <%= (100 * sd.learned / sd.total).toFixed(1) %>%"></div>
-          <div class="taken" style="width: <%= (100 * (sd.taken - sd.learned) / sd.total).toFixed(1) %>%"></div>
+  <% b.rounds.slice().reverse().forEach(r => { %>
+  <details class="round"<%= (r.isOpen || r.status !== 'finished') ? ' open' : '' %>>
+    <summary>
+      <span class="round-title serif">Round <%= r.n %></span>
+      <span class="round-badge <%= r.status %>"><%= r.status === 'finished' ? 'Finished ✓' : r.isOpen ? 'Open for picking' : 'All taken · ' + T.doneWord.replace(/^./, c => c.toUpperCase()) + ' ' + Math.round(100 * r.learned / T.total) + '%' %></span>
+      <span class="muted small round-nums"><%= r.taken.toLocaleString() %> taken · <%= r.learned.toLocaleString() %> <%= T.doneWord %></span>
+    </summary>
+    <div class="seder-rows">
+      <% r.sedarim.forEach(sd => { %>
+        <div class="seder-row">
+          <span class="strong"><%= sd.name %> <span lang="he" class="serif muted"><%= sd.heb %></span></span>
+          <div class="bar stacked" role="img" aria-label="<%= sd.learned %> <%= T.doneWord %>, <%= sd.taken %> taken of <%= sd.total %>">
+            <div class="learned" style="width: <%= (100 * sd.learned / sd.total).toFixed(1) %>%"></div>
+            <div class="taken" style="width: <%= (100 * (sd.taken - sd.learned) / sd.total).toFixed(1) %>%"></div>
+          </div>
+          <span class="muted small right"><%= sd.range ? 'Kapitel ' + sd.range : sd.total + ' ' + T.many %></span>
         </div>
-        <span class="muted small right"><%= sd.range ? 'Kapitel ' + sd.range : sd.total + ' ' + b.t.many %></span>
-      </div>
-    <% }) %>
-  </div>
-  <div class="legend"><span><i class="sw learned"></i><%= b.t.rounds ? 'Said' : 'Learned' %></span><span><i class="sw takenbar"></i>Taken, not <%= b.t.doneWord %> yet</span><span><i class="sw open"></i>Still open</span></div>
+      <% }) %>
+    </div>
+  </details>
+  <% }) %>
+  <div class="legend"><span><i class="sw learned"></i><%= T.doneWord.replace(/^./, c => c.toUpperCase()) %></span><span><i class="sw takenbar"></i>Taken, not <%= T.doneWord %> yet</span><span><i class="sw open"></i>Still open</span></div>
 </section>
 <% }) %>
 </div>
 
-<section class="card">
-  <h2 class="title-sm">Who’s learning what</h2>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Who</th><th>Took</th><th>Done</th></tr></thead>
-      <tbody>
-      <% let any = false; people.forEach(p => { (sums[p.id] || []).forEach((s, i) => { any = true; %>
-        <tr>
-          <td><% if (i === 0) { %><strong><%= p.name %></strong><br><span class="muted small"><%= p.generation %></span><% } %></td>
-          <td><%= s.what %></td>
-          <td><%= s.done %> of <%= s.of %><%= s.done === s.of ? ' ✓' : '' %></td>
-        </tr>
-      <% }) }) %>
-      <% if (!any) { %><tr><td colspan="3" class="muted">Nobody has picked anything yet.</td></tr><% } %>
-      </tbody>
-    </table>
+<% const tints = { 'Zaidy & Bubby': 't1', 'Children': 't2', 'Grandchildren': 't3', 'Great-grandchildren': 't4' };
+   const statusOf = (s) => s.done === 0 ? 'not' : s.done >= s.of ? 'done' : 'prog';
+   const withPicks = people.filter(p => (sums[p.id] || []).length);
+   const totalPicks = withPicks.reduce((a, p) => a + sums[p.id].length, 0); %>
+<section class="wlw" aria-labelledby="wlw-h">
+  <div class="wlw-head">
+    <h2 id="wlw-h" class="serif">Who’s learning what</h2>
+    <span class="muted" id="wlw-summary" aria-live="polite">Showing <%= withPicks.length %> <%= withPicks.length === 1 ? 'person' : 'people' %> · <%= totalPicks %> <%= totalPicks === 1 ? 'pick' : 'picks' %></span>
+  </div>
+
+  <div class="card filters" id="wlw-filters" hidden>
+    <div class="filter-row">
+      <label class="filter-person">Person
+        <select id="f-person">
+          <option value="">Everyone</option>
+          <% withPicks.forEach(p => { %><option value="<%= p.id %>"><%= p.name %> (<%= p.generation %>)</option><% }) %>
+        </select>
+      </label>
+      <div class="filter-group" role="group" aria-label="Generation">
+        <span class="filter-label">Generation</span>
+        <div class="chips" data-filter="gen">
+          <button type="button" class="chip-f" aria-pressed="true" data-value="">All</button>
+          <% generations.forEach(g => { %><button type="button" class="chip-f" aria-pressed="false" data-value="<%= g %>"><%= g %></button><% }) %>
+        </div>
+      </div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-group" role="group" aria-label="Learning">
+        <span class="filter-label">Learning</span>
+        <div class="chips" data-filter="track">
+          <button type="button" class="chip-f" aria-pressed="true" data-value="">Everything</button>
+          <button type="button" class="chip-f" aria-pressed="false" data-value="g">Gemara</button>
+          <button type="button" class="chip-f" aria-pressed="false" data-value="m">Mishnayos</button>
+          <button type="button" class="chip-f" aria-pressed="false" data-value="t">Tehillim</button>
+        </div>
+      </div>
+      <div class="filter-group" role="group" aria-label="Status">
+        <span class="filter-label">Status</span>
+        <div class="chips" data-filter="status">
+          <button type="button" class="chip-f" aria-pressed="true" data-value="">Any</button>
+          <button type="button" class="chip-f" aria-pressed="false" data-value="not">Not started</button>
+          <button type="button" class="chip-f" aria-pressed="false" data-value="prog">In progress</button>
+          <button type="button" class="chip-f" aria-pressed="false" data-value="done">Finished</button>
+        </div>
+      </div>
+      <button type="button" class="clear-f" id="f-clear">Clear filters</button>
+    </div>
+  </div>
+
+  <div class="wlw-empty" id="wlw-empty" <%= withPicks.length ? 'hidden' : '' %>><%= withPicks.length ? 'Nobody matches these filters. Try “Clear filters”.' : 'Nobody has picked anything yet.' %></div>
+
+  <div class="person-cards">
+  <% withPicks.forEach(p => { const items = sums[p.id]; const d = items.reduce((a, s) => a + s.done, 0), o = items.reduce((a, s) => a + s.of, 0); %>
+    <article class="pcard" data-person="<%= p.id %>" data-gen="<%= p.generation %>">
+      <header class="pcard-head">
+        <span class="avatar <%= tints[p.generation] %>"><%= p.name.charAt(0) %></span>
+        <div class="pcard-who">
+          <span class="strong"><%= p.name %></span>
+          <span class="muted small"><%= p.generation %> · <%= d %> of <%= o %> done</span>
+        </div>
+      </header>
+      <% items.forEach(s => { const st = statusOf(s); const pct = Math.round(100 * s.done / s.of); %>
+        <div class="pitem" data-track="<%= s.track %>" data-status="<%= st %>">
+          <div class="pitem-top">
+            <span class="tchip t-<%= s.track %>"><%= s.trackName %></span>
+            <span class="strong pitem-what"><%= s.what.replace(/^(Mishnayos|Tehillim) /, '') %></span>
+            <span class="sbadge s-<%= st %>"><%= st === 'done' ? 'Finished ✓' : st === 'prog' ? 'In progress' : 'Not started' %></span>
+          </div>
+          <div class="pitem-bar">
+            <div class="bar"><div class="<%= st === 'done' ? 'fill-done' : '' %>" style="width: <%= pct %>%"></div></div>
+            <span class="muted small"><%= s.done %> of <%= s.of %></span>
+          </div>
+        </div>
+      <% }) %>
+    </article>
+  <% }) %>
   </div>
 </section>
+<script src="/board-filter.js?v=<%= v %>" defer></script>
 <%- include('partials/foot') %>

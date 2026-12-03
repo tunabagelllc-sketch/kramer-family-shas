@@ -26,13 +26,13 @@
       <a class="mas<%= on ? ' on' : '' %>" href="/learn?track=<%= t.key %>&s=<%= s %>&m=<%= mx.key %>#detail" <%= on ? 'aria-current=page' : '' %>>
         <span class="mas-text">
           <span class="strong"><%= mx.name %></span>
-          <span class="muted small"><%= t.rounds ? 'Kapitel ' + mx.first + '–' + mx.last + ' · ' : '' %><%= mx.count %> <%= t.many %> · <%= tk === 0 ? 'all open' : tk >= mx.count ? 'fully taken' : (mx.count - tk) + ' open' %></span>
+          <span class="muted small"><%= t.key === 't' ? 'Kapitel ' + mx.first + '–' + mx.last + ' · ' : '' %><%= mx.count %> <%= t.many %> · <%= tk === 0 ? 'all open' : tk >= mx.count ? 'fully taken' : (mx.count - tk) + ' open' %></span>
         </span>
         <span class="heb serif" lang="he" dir="rtl"><%= mx.heb %></span>
       </a>
     <% }) %>
-    <% if (t.rounds) { %>
-      <div class="round-note"><strong>Round <%= round %> of Tehillim.</strong> When all 150 kapitlach are taken, Round <%= round + 1 %> opens so the family can keep saying Tehillim together.<%= finished ? ` The family has finished Tehillim ${finished} time${finished === 1 ? '' : 's'} so far.` : '' %></div>
+    <% if (t.key === 't' || round > 1) { %>
+      <div class="round-note"><strong>Round <%= round %> of <%= t.name %>.</strong> When all <%= t.total.toLocaleString() %> <%= t.many %> are taken, Round <%= round + 1 %> opens.<%= finished ? ` The family has finished ${t.name} ${finished} time${finished === 1 ? '' : 's'} so far.` : '' %></div>
     <% } %>
   </div>
 
@@ -40,7 +40,7 @@
     <div class="detail-head">
       <div>
         <h2 class="serif title"><%= labelOf(t, x) %></h2>
-        <span class="muted"><%= t.rounds ? 'Kapitel ' + x.first + '–' + x.last + ' · ' : '' %><%= x.count %> <%= t.many %> · <%= free %> still open<%= t.rounds ? ' · Round ' + round : '' %></span>
+        <span class="muted"><%= t.key === 't' ? 'Kapitel ' + x.first + '–' + x.last + ' · ' : '' %><%= x.count %> <%= t.many %> · <%= free %> still open<%= (t.key === 't' || round > 1) ? ' · Round ' + round : '' %></span>
       </div>
       <span class="heb serif bigheb" lang="he" dir="rtl"><%= x.heb %></span>
     </div>
@@ -49,11 +49,12 @@
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="track" value="<%= t.key %>">
       <input type="hidden" name="masechta" value="<%= x.key %>">
+      <input type="hidden" name="round" value="<%= round %>">
       <div class="options">
         <div class="option primary-opt">
           <span class="eyebrow">Option 1</span>
           <span class="strong lg">The whole <%= t.wholeWord %></span>
-          <span class="muted small"><%= free === x.count ? `All ${x.count} ${t.many} are open. ${t.rounds ? 'Say the whole sefer.' : 'Take it all and make your own siyum.'}` : free === 0 ? 'Everything here is already taken.' : `Some ${t.many} are taken. You can take the ${free} that are left.` %></span>
+          <span class="muted small"><%= free === x.count ? `All ${x.count} ${t.many} are open. ${t.key === 't' ? 'Say the whole sefer.' : 'Take it all and make your own siyum.'}` : free === 0 ? 'Everything here is already taken.' : `Some ${t.many} are taken. You can take the ${free} that are left.` %></span>
           <button class="btn primary" type="submit" name="mode" value="whole" <%= free === 0 ? 'disabled' : '' %>><%= free === x.count ? `Take all ${x.count} ${t.many}` : free === 0 ? 'Fully taken' : `Take the remaining ${free}` %></button>
         </div>
         <div class="option">

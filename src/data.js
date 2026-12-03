@@ -87,9 +87,9 @@ const TEHILLIM = [
 
 const TRACKS = {
   g: { key: 'g', name: 'Gemara', heb: 'תלמוד בבלי', sedarim: GEMARA, first: 2, one: 'daf', many: 'blatt', unitWord: 'Daf',
-    prefix: '', rangePrefix: '', tapWord: 'dafim', wholeWord: 'masechta', doneWord: 'learned', rounds: false },
+    prefix: '', rangePrefix: '', tapWord: 'dafim', wholeWord: 'masechta', doneWord: 'learned', rounds: true },
   m: { key: 'm', name: 'Mishnayos', heb: 'ששה סדרי משנה', sedarim: MISHNAH, first: 1, one: 'perek', many: 'perakim', unitWord: 'Perek',
-    prefix: 'Mishnayos ', rangePrefix: 'perek ', tapWord: 'perakim', wholeWord: 'masechta', doneWord: 'learned', rounds: false },
+    prefix: 'Mishnayos ', rangePrefix: 'perek ', tapWord: 'perakim', wholeWord: 'masechta', doneWord: 'learned', rounds: true },
   t: { key: 't', name: 'Tehillim', heb: 'תהלים', sedarim: TEHILLIM, first: 1, one: 'kapitel', many: 'kapitlach', unitWord: 'Kapitel',
     prefix: 'Tehillim ', rangePrefix: 'kapitel ', tapWord: 'kapitlach', wholeWord: 'sefer', doneWord: 'said', rounds: true },
 };

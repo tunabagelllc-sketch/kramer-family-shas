@@ -31,7 +31,7 @@
   <div class="detail-head">
     <div>
       <h2 class="serif title-sm"><%= g.label %></h2>
-      <span class="muted small"><%= g.whole ? 'Whole ' + g.t.wholeWord : g.t.rangePrefix.charAt(0).toUpperCase() + g.t.rangePrefix.slice(1) + g.range %> · <%= g.done %> of <%= g.units.length %> <%= g.t.doneWord %><%= g.done === g.units.length ? (g.t.rounds ? ' · Done!' : ' · Siyum!') : '' %></span>
+      <span class="muted small"><%= g.whole ? 'Whole ' + g.t.wholeWord : g.t.rangePrefix.charAt(0).toUpperCase() + g.t.rangePrefix.slice(1) + g.range %> · <%= g.done %> of <%= g.units.length %> <%= g.t.doneWord %><%= g.done === g.units.length ? (g.t.key === 't' ? ' · Done!' : ' · Siyum!') : '' %></span>
     </div>
     <span class="heb serif" lang="he" dir="rtl"><%= g.x.heb %></span>
   </div>

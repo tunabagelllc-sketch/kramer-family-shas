@@ -25,7 +25,7 @@
             <div class="cd-ring-in"><span class="cd-ring-pct"><%= pct(v) %>%</span><span class="cd-ring-lbl"><%= word %></span></div>
           </div>
           <span class="strong"><%= name %></span>
-          <span class="muted small cd-ring-sub"><%= v.learned.toLocaleString() %> of <%= v.total.toLocaleString() %><%= v.round ? ' · Round ' + v.round : ' ' + unit %></span>
+          <span class="muted small cd-ring-sub"><%= v.learned.toLocaleString() %> of <%= v.total.toLocaleString() %><%= v.round > 1 ? ' · Round ' + v.round : ' ' + unit %></span>
         </div>
         <% }) %>
       </div>

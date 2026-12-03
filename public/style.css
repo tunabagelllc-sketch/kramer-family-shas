@@ -213,3 +213,57 @@ td { padding: 12px 6px; border-top: 1px solid #EFE8DB; vertical-align: top; }
   .cd-ring-wrap .strong { font-size: 14px; }
   .cd-ring-sub { font-size: 11px; text-align: center; }
 }
+
+/* Board: rounds */
+.track-card { gap: 12px; }
+.track-head { display: flex; flex-direction: column; gap: 2px; }
+.round { border: 1px solid #EFE8DB; border-radius: 12px; padding: 4px 14px; background: #FFFFFF; }
+.round[open] { padding-bottom: 14px; }
+.round summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 48px; cursor: pointer; list-style: none; }
+.round summary::-webkit-details-marker { display: none; }
+.round summary::before { content: '▸'; color: var(--muted); font-size: 14px; }
+.round[open] summary::before { content: '▾'; }
+.round-title { font-size: 19px; font-weight: 700; }
+.round-badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.round-badge.finished { background: #EEF4EC; color: #234A22; }
+.round-badge.open { background: #F6EAE6; color: var(--accent); }
+.round-badge.taken { background: #FFF4D6; color: #6A4B00; }
+.round-nums { margin-left: auto; }
+.round .seder-rows { margin-top: 6px; }
+
+/* Board: who's learning what */
+.wlw { display: flex; flex-direction: column; gap: 16px; }
+.wlw-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; }
+.wlw-head h2 { margin: 0; font-size: clamp(26px, 4vw, 34px); }
+.filters { gap: 14px; padding: 18px 20px; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; }
+.filter-person { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 240px; }
+.filter-person select { font-weight: 400; }
+.filter-group { display: flex; flex-direction: column; gap: 6px; }
+.filter-label { font-size: 14px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-f { min-height: 44px; padding: 6px 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid #D8CFBF; background: var(--card); color: var(--ink); }
+.chip-f[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.clear-f { min-height: 44px; margin-left: auto; padding: 8px 4px; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.wlw-empty { background: var(--card); border: 1px dashed #CFC5B4; border-radius: 16px; padding: 28px; text-align: center; color: var(--muted); }
+.person-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.pcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.pcard[hidden], .pitem[hidden] { display: none; }
+.pcard-head { display: flex; align-items: center; gap: 12px; }
+.pcard-head .avatar { width: 46px; height: 46px; margin: 0; flex: none; font-size: 20px; }
+.pcard-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pitem { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #EFE8DB; }
+.pitem-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pitem-what { flex: 1; font-size: 15px; }
+.tchip, .sbadge { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.t-g { background: #F6EAE6; color: var(--accent); }
+.t-m { background: #E6EEF5; color: #2B4A66; }
+.t-t { background: #F3ECDF; color: #5C4A2E; }
+.s-done { background: #EEF4EC; color: #234A22; }
+.s-prog { background: #FFF4D6; color: #6A4B00; }
+.s-not { background: #F1EEE8; color: var(--muted); }
+.pitem-bar { display: flex; align-items: center; gap: 10px; }
+.pitem-bar .bar { flex: 1; height: 8px; }
+.pitem-bar .muted { min-width: 70px; text-align: right; }
+.fill-done { background: #3E7A3B !important; }
+@media (max-width: 560px) { .person-cards { grid-template-columns: 1fr; } .round-nums { margin-left: 0; width: 100%; } }
