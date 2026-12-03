@@ -9,7 +9,7 @@
   <form method="post" action="/pin/<%= person.id %>" class="stack">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <label for="pin">Your 4-digit PIN</label>
-    <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" required autofocus class="big pin">
+    <input id="pin" name="pin" type="password" inputmode="numeric" pattern="\d{4,12}" maxlength="12" autocomplete="off" required autofocus class="big pin">
     <% if (error) { %><p class="error" role="alert"><%= error %></p><% } %>
     <button class="btn primary" type="submit">Go</button>
   </form>

@@ -31,7 +31,7 @@
         <% }) %>
       </select>
       <label for="signin-pin">Your 4-digit PIN</label>
-      <input id="signin-pin" name="pin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" required class="big pin">
+      <input id="signin-pin" name="pin" type="password" inputmode="numeric" pattern="\d{4,12}" maxlength="12" autocomplete="off" required class="big pin">
       <button class="btn primary" type="submit">Sign in &amp; pick</button>
       <p class="muted small">Forgot your PIN? Ask the family admin to reset it.</p>
     </form>

@@ -12,6 +12,8 @@ const { TRACKS, GENERATIONS, hebNum, ranges, sefariaUrl } = require('./data');
 const FAMILY_NAME = process.env.FAMILY_NAME || 'Kramer';
 const SELF_GENERATIONS = GENERATIONS.filter((g) => g !== 'Zaidy & Bubby');
 const FAMILY_CODE = process.env.FAMILY_CODE || '';
+// Optional master PIN (6–12 digits, set in Render). Works in any person's PIN box and as the family code.
+const MASTER_PIN = /^\d{6,12}$/.test(process.env.MASTER_PIN || '') ? process.env.MASTER_PIN : '';
 const PORT = process.env.PORT || 3000;
 // Changes on every deploy so browsers fetch the new CSS/JS instead of a cached copy.
 const ASSET_V = (process.env.RENDER_GIT_COMMIT || String(Date.now())).slice(0, 8);
@@ -128,11 +130,25 @@ function sameCode(a, b) {
 }
 const validPin = (p) => /^\d{4}$/.test(String(p || ''));
 const cleanName = (n) => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+const isMaster = (pin) => !!MASTER_PIN && sameCode(String(pin || ''), MASTER_PIN);
+
+// Master PIN sign-in: an admin signs in as themselves; anyone else is opened in admin
+// "Pick for" mode under the first admin, so the yellow banner shows whose account it is.
+async function masterSignIn(req, person) {
+  req.session.family = true;
+  const full = await db.one('SELECT id, name, is_admin FROM people WHERE id = $1', [person.id]);
+  if (full.is_admin) { req.session.personId = full.id; delete req.session.adminId; return '/plan'; }
+  const owner = await db.one('SELECT id FROM people WHERE is_admin ORDER BY id LIMIT 1');
+  if (!owner) { req.session.personId = full.id; delete req.session.adminId; return '/plan'; }
+  req.session.adminId = owner.id;
+  req.session.personId = full.id;
+  return '/plan';
+}
 
 // ---------- Family code ----------
 // The home page itself asks for the family code when this device isn't signed in yet.
 function joinHandler(req, res) {
-  if (FAMILY_CODE && sameCode(req.body.code || '', FAMILY_CODE)) {
+  if ((FAMILY_CODE && sameCode(req.body.code || '', FAMILY_CODE)) || isMaster(req.body.code)) {
     req.session.family = true;
     return res.redirect('/');
   }
@@ -213,8 +229,10 @@ app.get('/pin/:id', wrap(async (req, res) => {
 app.post('/pin/:id', pinLimiter, wrap(async (req, res) => {
   const person = await db.one('SELECT id, name, pin_hash, (pin_hash IS NOT NULL) AS has_pin FROM people WHERE id = $1', [req.params.id]);
   if (!person) return res.redirect('/');
+  if (isMaster(req.body.pin)) return res.redirect(await masterSignIn(req, person));
   if (person.pin_hash && validPin(req.body.pin) && await bcrypt.compare(req.body.pin, person.pin_hash)) {
     req.session.personId = person.id;
+    delete req.session.adminId;
     return res.redirect('/plan');
   }
   res.status(401).render('pin', { person, error: 'Wrong PIN. Try again.' });
@@ -222,6 +240,7 @@ app.post('/pin/:id', pinLimiter, wrap(async (req, res) => {
 // Sign in from the home page: pick your name from the list and enter your PIN.
 app.post('/signin', pinLimiter, wrap(async (req, res) => {
   const person = await db.one('SELECT id, name, pin_hash FROM people WHERE id = $1', [parseInt(req.body.person_id, 10) || 0]);
+  if (person && isMaster(req.body.pin)) return res.redirect(await masterSignIn(req, person));
   if (person && !person.pin_hash) {
     req.flash('err', `${person.name} doesn’t have a PIN yet. Ask the family admin to set one.`);
     return res.redirect('/#signin');
