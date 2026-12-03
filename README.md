@@ -14,7 +14,7 @@ and the family tracks its way to a siyum.
 - Database: a free Neon Postgres project (`DATABASE_URL`, direct connection string). Tables live in
   the `kramer_shas` schema.
 - Env vars: `DATABASE_URL`, `FAMILY_CODE`, `SESSION_SECRET` (auto-generated), optional `FAMILY_NAME`.
-- Optional `MASTER_PIN` (6–12 digits): works in any person's PIN box (non-admins open in admin "Pick for" mode) and in the family-code box.
+- Optional `MASTER_PIN` (6–12 digits): typed in the family-code box, it signs in straight as the main admin (the first admin).
 
 ## Local
 ```
